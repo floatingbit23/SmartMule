@@ -54,6 +54,10 @@ logger = logging.getLogger("SmartMule.main")
 # Ruta del archivo que indica que el proceso está activo
 PID_FILE = BASE_DIR / "smartmule.pid" 
 
+# Separador visual para salidas de consola CLI
+SEPARATOR_LINE = "=" * 51
+
+
 def get_active_pid() -> Optional[int]:
     """
     Recupera el PID de la instancia activa de SmartMule.
@@ -101,6 +105,7 @@ def stop_daemon():
 
     print(f"[INFO] Deteniendo SmartMule (PID: {pid})...")
 
+    p = None
     try:
         p = psutil.Process(pid)
         p.terminate() # Envía SIGTERM (permite guardado de datos y cierre limpio)
@@ -112,7 +117,8 @@ def stop_daemon():
 
     except psutil.TimeoutExpired:
         print("[WARN] El proceso está tardando en cerrar. Forzando cierre (kill)...")
-        p.kill() # Cierre forzoso si no responde al terminate
+        if p:
+            p.kill() # Cierre forzoso si no responde al terminate
 
     except Exception as e:
         print(f"❌  Error al detener SmartMule: {e}")
@@ -820,9 +826,9 @@ def show_stats() -> None:
         stats = db.get_stats()
         files = db.get_all_files(order_by_size=True)
 
-        print("\n===================================================")
+        print(f"\n{SEPARATOR_LINE}")
         print("          SmartMule: Inventario de Biblioteca")
-        print("===================================================")
+        print(SEPARATOR_LINE)
         
         CATEGORY_ICONS = {
             "movie": "🎬",
@@ -857,7 +863,7 @@ def show_stats() -> None:
             for f in files:
                 m_type = f.get("media_type", "unknown")
                 icon = CATEGORY_ICONS.get(m_type, "❓")
-                title = f.get("official_title") or f.get("file_name")
+                title = str(f.get("official_title") or f.get("file_name") or "Desconocido")
                 
                 # Truncamos títulos largos para que no rompan la consola
                 if len(title) > 60:
@@ -907,7 +913,7 @@ def show_stats() -> None:
             if db.check_embedding_model_mismatch(EMBEDDING_MODEL):
                 print("     ⚠️  ADVERTENCIA: El modelo ha cambiado. Ejecuta --build-index")
         
-        print("===================================================\n")
+        print(f"{SEPARATOR_LINE}\n")
 
     except Exception as e:
         print(f"[ERROR] Error al listar archivos: {e}")
@@ -921,9 +927,9 @@ def show_config() -> None:
     """
     from smartmule import config
     
-    print("\n===================================================")
+    print(f"\n{SEPARATOR_LINE}")
     print("          SmartMule: Configuración Activa")
-    print("===================================================")
+    print(SEPARATOR_LINE)
     
     print("\n📂  RUTAS DEL SISTEMA:")
     print(f"   - Proyecto: {config.PROJECT_PATH}")
@@ -975,7 +981,7 @@ def show_config() -> None:
     print(f"   - Gemini Key:    {mask(config.GEMINI_API_KEY)}")
     print(f"   - VirusTotal:    {mask(config.VIRUSTOTAL_API_KEY)}")
     
-    print("\n===================================================\n")
+    print(f"\n{SEPARATOR_LINE}\n")
 
 
 def show_status() -> None:
@@ -986,9 +992,9 @@ def show_status() -> None:
     import subprocess
     from smartmule import config
     
-    print("\n===================================================")
+    print(f"\n{SEPARATOR_LINE}")
     print("          SmartMule: Estado del Sistema")
-    print("===================================================")
+    print(SEPARATOR_LINE)
     
     # 1. Estado del Servicio
     pid = get_active_pid()
@@ -1038,7 +1044,7 @@ def show_status() -> None:
     check_path("Library", config.LIBRARY_PATH)
     check_path("Database", config.DB_PATH.parent) # Comprobamos la carpeta oculta de la DB
     
-    print("\n===================================================\n")
+    print(f"\n{SEPARATOR_LINE}\n")
 
 
 def show_last_logs(lines: int = 30) -> None:
@@ -1081,7 +1087,7 @@ def main() -> None:
     # Forzamos UTF-8 en la consola CMD/PowerShell para evitar errores con Emojis en Windows
     if sys.platform == "win32":
         try:
-            sys.stdout.reconfigure(encoding='utf-8')
+            getattr(sys.stdout, 'reconfigure')(encoding='utf-8')
         except AttributeError:
             pass # Para versiones de Python muy antiguas (poco probable)
 
@@ -1172,8 +1178,8 @@ EJEMPLOS DE USO:
     args = parser.parse_args()
 
     # 0. Override de Base de Datos (Si se proporciona)
+    global DB_PATH
     if args.db:
-        global DB_PATH
         DB_PATH = Path(args.db)
         # También actualizamos el logger para indicar que usamos otra DB
         logger.info(f"[*] Usando base de datos alternativa: {args.db}")

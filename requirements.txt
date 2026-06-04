@@ -5,6 +5,7 @@ watchdog>=4.0.0
 
 # Control de prioridad de I/O del proceso en Windows
 psutil>=5.9.0
+types-psutil>=5.9.0
 
 # Carga de variables de entorno desde archivo .env
 python-dotenv>=1.0.0
